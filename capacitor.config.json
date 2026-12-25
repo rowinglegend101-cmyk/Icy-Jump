@@ -1,0 +1,6 @@
+{
+  "appId": "com.abdallah.icyjump",
+  "appName": "Icy Jump",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
