@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Icy Jump</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #0b1628; font-family: system-ui, -apple-system, sans-serif; color: #f4f8ff;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    .hud-group { display: flex; gap: 8px; pointer-events: auto; }
+    .pill, .icon-btn {
+      background: rgba(10, 24, 46, 0.78); border: 1px solid rgba(165, 224, 255, 0.35);
+      color: #fff; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 13px;
+    }
+    .icon-btn { padding: 8px 10px; cursor: pointer; }
+    .overlay {
+      position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 20px;
+      background: rgba(6, 14, 28, 0.86); text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%; max-width: 380px; background: #122645;
+      border: 1px solid rgba(150, 218, 255, 0.3); border-radius: 18px; padding: 18px;
+    }
+    .btn {
+      width: 100%; margin-top: 8px; padding: 12px 14px; border: 0; border-radius: 12px;
+      font-weight: 800; font-size: 15px; cursor: pointer; background: #38bdf8; color: #051324;
+    }
+    .btn.secondary { background: #1e3a66; color: #e2f1ff; }
+    .btn.gold { background: #fbbf24; color: #1f1300; }
+    .skins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .skin-item {
+      background: #0c1b33; border: 1px solid rgba(150,218,255,0.25);
+      border-radius: 12px; padding: 10px; font-size: 13px;
+    }
+    .controls-wrap {
+      position: fixed; left: 0; right: 0; bottom: 18px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 0 16px; pointer-events: none;
+    }
+    .controls-wrap.close { justify-content: center; gap: 28px; }
+    .move-group { display: flex; gap: 12px; pointer-events: auto; }
+    .ctrl-btn {
+      width: 68px; height: 68px; border-radius: 20px; border: 2px solid rgba(186, 230, 253, 0.55);
+      background: rgba(15, 37, 71, 0.78); color: #fff; font-size: 26px; font-weight: 900;
+      pointer-events: auto; touch-action: none;
+    }
+    .jump-btn {
+      width: 88px; height: 68px; border-radius: 20px; border: 2px solid #7dd3fc;
+      background: rgba(2, 132, 199, 0.88); color: #fff; font-size: 16px; font-weight: 900;
+      pointer-events: auto; touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill" id="scoreHud">Score: 0</div>
+      <div class="pill" id="coinsHud">Coins: 0</div>
+    </div>
+    <div class="hud-group">
+      <button class="icon-btn" id="openSkinsHud">Skins</button>
+      <button class="icon-btn" id="openControlsHud">Controls</button>
+    </div>
+  </div>
+
+  <div class="controls-wrap separated" id="controlsWrap">
+    <div class="move-group">
+      <button class="ctrl-btn" id="btnLeft" aria-label="Left">&larr;</button>
+      <button class="ctrl-btn" id="btnRight" aria-label="Right">&rarr;</button>
+    </div>
+    <button class="jump-btn" id="btnJump" aria-label="Jump">JUMP</button>
+  </div>
+
+  <div class="overlay" id="menuOverlay">
+    <div class="card">
+      <h2 style="margin:0 0 6px;">Icy Jump</h2>
+      <p style="margin:0 0 12px; opacity:0.85;">Best: <span id="bestScore">0</span></p>
+      <button class="btn" id="playBtn">Play</button>
+      <button class="btn secondary" id="menuSkinsBtn">Skins Shop</button>
+      <button class="btn secondary" id="menuControlsBtn">Controls Layout</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="skinsOverlay">
+    <div class="card">
+      <h3 style="margin:0 0 8px;">Skins Shop</h3>
+      <div class="skins-grid" id="skinsGrid"></div>
+      <button class="btn secondary" id="closeSkinsBtn">Back</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="controlsOverlay">
+    <div class="card">
+      <h3 style="margin:0 0 8px;">Arrow Layout</h3>
+      <button class="btn secondary" id="layoutCloseBtn">Close (Grouped)</button>
+      <button class="btn secondary" id="layoutSepBtn">Separated (Edges)</button>
+      <button class="btn" id="closeControlsBtn">Done</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <h2 style="margin:0 0 6px;">Game Over</h2>
+      <p style="margin:0 0 10px;">Score: <span id="finalScore">0</span></p>
+      <button class="btn gold" id="reviveBtn">Revive (Rewarded Ad)</button>
+      <button class="btn" id="retryBtn">Play Again</button>
+      <button class="btn secondary" id="overSkinsBtn">Skins Shop</button>
+      <button class="btn secondary" id="overMenuBtn">Start Menu</button>
+    </div>
+  </div>
+
+  <script>
+    const ADMOB_CONFIG = {
+      USE_TEST_ADS: true,
+      appId: 'ca-app-pub-7560044157695563~7070145966',
+      interstitialId: 'ca-app-pub-7560044157695563/4551793833',
+      rewardedId: 'ca-app-pub-7560044157695563/8741999488'
+    };
+
+    const SKINS = [
+      { id: 'classic', name: 'Classic', price: 0, color: '#38bdf8' },
+      { id: 'neon', name: 'Neon Cyber', price: 50, color: '#34d399' },
+      { id: 'gold', name: 'Golden King', price: 150, color: '#fbbf24' },
+      { id: 'lava', name: 'Lava Runner', price: 300, color: '#fb7185' }
+    ];
+
+    const state = {
+      running: false,
+      revivedThisRun: false,
+      score: 0,
+      best: Number(localStorage.getItem('icy_best') || 0),
+      coins: Number(localStorage.getItem('icy_coins') || 0),
+      owned: JSON.parse(localStorage.getItem('icy_owned') || '["classic"]'),
+      skin: localStorage.getItem('icy_skin') || 'classic',
+      layout: localStorage.getItem('icy_layout') || 'separated',
+      runs: Number(localStorage.getItem('icy_runs') || 0),
+      returnOverlay: 'menuOverlay'
+    };
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const input = { left: false, right: false };
+
+    const player = { x: 180, y: 300, w: 32, h: 40, vx: 0, vy: 0, onGround: false };
+    let platforms = [];
+    let coinsList = [];
+    let cameraY = 0;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function applyLayout() {
+      const wrap = document.getElementById('controlsWrap');
+      wrap.classList.toggle('close', state.layout === 'close');
+      wrap.classList.toggle('separated', state.layout !== 'close');
+      localStorage.setItem('icy_layout', state.layout);
+    }
+
+    function saveProgress() {
+      localStorage.setItem('icy_best', String(state.best));
+      localStorage.setItem('icy_coins', String(state.coins));
+      localStorage.setItem('icy_owned', JSON.stringify(state.owned));
+      localStorage.setItem('icy_skin', state.skin);
+      localStorage.setItem('icy_runs', String(state.runs));
+    }
+
+    function updateHud() {
+      document.getElementById('scoreHud').textContent = `Score: ${Math.floor(state.score)}`;
+      document.getElementById('coinsHud').textContent = `Coins: ${state.coins}`;
+      document.getElementById('bestScore').textContent = String(state.best);
+    }
+
+    function showOverlay(id) {
+      ['menuOverlay', 'skinsOverlay', 'controlsOverlay', 'gameOverOverlay'].forEach(o => {
+        document.getElementById(o).classList.toggle('hidden', o !== id);
+      });
+    }
+
+    function hideOverlays() {
+      ['menuOverlay', 'skinsOverlay', 'controlsOverlay', 'gameOverOverlay'].forEach(o => {
+        document.getElementById(o).classList.add('hidden');
+      });
+    }
+
+    function renderSkins() {
+      const grid = document.getElementById('skinsGrid');
+      grid.innerHTML = '';
+      SKINS.forEach(s => {
+        const owned = state.owned.includes(s.id);
+        const equipped = state.skin === s.id;
+        const div = document.createElement('div');
+        div.className = 'skin-item';
+        div.innerHTML = `<div style="font-weight:800;color:${s.color}">${s.name}</div><div style="opacity:0.8;margin:4px 0;">${owned ? (equipped ? 'Equipped' : 'Owned') : s.price + ' coins'}</div>`;
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.style.marginTop = '4px';
+        b.style.padding = '7px';
+        b.style.fontSize = '12px';
+        b.textContent = equipped ? 'Equipped' : (owned ? 'Equip' : 'Buy');
+        b.onclick = () => {
+          if (owned) {
+            state.skin = s.id;
+          } else if (state.coins >= s.price) {
+            state.coins -= s.price;
+            state.owned.push(s.id);
+            state.skin = s.id;
+          }
+          saveProgress();
+          updateHud();
+          renderSkins();
+        };
+        div.appendChild(b);
+        grid.appendChild(div);
+      });
+    }
+
+    function resetWorld() {
+      platforms = [];
+      coinsList = [];
+      cameraY = 0;
+      state.score = 0;
+      state.revivedThisRun = false;
+      player.w = 32;
+      player.h = 40;
+      player.x = canvas.width / 2 - player.w / 2;
+      player.y = canvas.height - 140;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = false;
+
+      platforms.push({ x: 0, y: canvas.height - 70, w: canvas.width, h: 20 });
+      for (let i = 1; i < 18; i++) {
+        const w = Math.max(85, Math.min(170, canvas.width * 0.34));
+        const x = Math.random() * Math.max(10, canvas.width - w);
+        const y = canvas.height - 70 - i * 82;
+        platforms.push({ x, y, w, h: 16 });
+        if (Math.random() < 0.65) {
+          coinsList.push({ x: x + w / 2, y: y - 24, r: 9, collected: false });
+        }
+      }
+      updateHud();
+    }
+
+    function startRun() {
+      resetWorld();
+      state.running = true;
+      hideOverlays();
+    }
+
+    function jump() {
+      if (!state.running) return;
+      if (player.onGround) {
+        player.vy = -660;
+        player.onGround = false;
+      }
+    }
+
+    function getAdMobPlugin() {
+      return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+    }
+
+    async function showInterstitialIfDue() {
+      state.runs += 1;
+      saveProgress();
+      if (state.runs % 3 !== 0) return;
+      const AdMob = getAdMobPlugin();
+      if (!AdMob) return;
+      try {
+        await AdMob.prepareInterstitial({
+          adId: ADMOB_CONFIG.interstitialId,
+          isTesting: ADMOB_CONFIG.USE_TEST_ADS
+        });
+        await AdMob.showInterstitial();
+      } catch (_) {}
+    }
+
+    async function watchRewardedRevive() {
+      const AdMob = getAdMobPlugin();
+      const reviveBtn = document.getElementById('reviveBtn');
+      reviveBtn.disabled = true;
+      let rewarded = false;
+      if (AdMob) {
+        try {
+          await AdMob.prepareRewardVideoAd({
+            adId: ADMOB_CONFIG.rewardedId,
+            isTesting: ADMOB_CONFIG.USE_TEST_ADS
+          });
+          const res = await AdMob.showRewardVideoAd();
+          rewarded = Boolean(res);
+        } catch (_) {}
+      } else {
+        await new Promise(r => setTimeout(r, 1500));
+        rewarded = true;
+      }
+      reviveBtn.disabled = false;
+      if (rewarded) {
+        state.revivedThisRun = true;
+        player.y = cameraY + canvas.height * 0.55;
+        player.vy = -520;
+        state.running = true;
+        hideOverlays();
+      }
+    }
+
+    function bindHold(el, key) {
+      const set = val => e => { e.preventDefault(); input[key] = val; };
+      el.addEventListener('pointerdown', set(true));
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, set(false)));
+    }
+    bindHold(document.getElementById('btnLeft'), 'left');
+    bindHold(document.getElementById('btnRight'), 'right');
+    document.getElementById('btnJump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
+      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') jump();
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
+    });
+
+    document.getElementById('playBtn').onclick = startRun;
+    document.getElementById('retryBtn').onclick = startRun;
+    document.getElementById('reviveBtn').onclick = watchRewardedRevive;
+    document.getElementById('overMenuBtn').onclick = () => showOverlay('menuOverlay');
+    document.getElementById('menuSkinsBtn').onclick = () => { state.returnOverlay = 'menuOverlay'; renderSkins(); showOverlay('skinsOverlay'); };
+    document.getElementById('overSkinsBtn').onclick = () => { state.returnOverlay = 'gameOverOverlay'; renderSkins(); showOverlay('skinsOverlay'); };
+    document.getElementById('openSkinsHud').onclick = () => { state.running = false; state.returnOverlay = 'menuOverlay'; renderSkins(); showOverlay('skinsOverlay'); };
+    document.getElementById('closeSkinsBtn').onclick = () => showOverlay(state.returnOverlay);
+    document.getElementById('menuControlsBtn').onclick = () => { state.returnOverlay = 'menuOverlay'; showOverlay('controlsOverlay'); };
+    document.getElementById('openControlsHud').onclick = () => { state.running = false; state.returnOverlay = 'menuOverlay'; showOverlay('controlsOverlay'); };
+    document.getElementById('closeControlsBtn').onclick = () => showOverlay(state.returnOverlay);
+    document.getElementById('layoutCloseBtn').onclick = () => { state.layout = 'close'; applyLayout(); };
+    document.getElementById('layoutSepBtn').onclick = () => { state.layout = 'separated'; applyLayout(); };
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+
+      if (state.running) {
+        const speed = 320;
+        player.vx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        player.x += player.vx * speed * dt;
+        if (player.x < -player.w) player.x = canvas.width;
+        if (player.x > canvas.width) player.x = -player.w;
+
+        const prevBottom = player.y + player.h;
+        player.vy += 1550 * dt;
+        player.y += player.vy * dt;
+        player.onGround = false;
+
+        if (player.vy >= 0) {
+          for (const p of platforms) {
+            if (player.x + player.w > p.x && player.x < p.x + p.w && prevBottom <= p.y + 8 && player.y + player.h >= p.y) {
+              player.y = p.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              break;
+            }
+          }
+        }
+
+        const targetCam = player.y - canvas.height * 0.45;
+        if (targetCam < cameraY) {
+          cameraY = targetCam;
+          state.score = Math.max(state.score, Math.floor(-cameraY / 10));
+        }
+
+        for (const c of coinsList) {
+          if (c.collected) continue;
+          const dx = (player.x + player.w / 2) - c.x;
+          const dy = (player.y + player.h / 2) - c.y;
+          if (dx * dx + dy * dy < 28 * 28) {
+            c.collected = true;
+            state.coins += 1;
+            saveProgress();
+          }
+        }
+
+        const highestY = Math.min(...platforms.map(p => p.y));
+        while (highestY < cameraY - 260) {
+          const nextY = Math.min(...platforms.map(p => p.y)) - 82;
+          const w = Math.max(85, Math.min(170, canvas.width * 0.34));
+          const x = Math.random() * Math.max(10, canvas.width - w);
+          platforms.push({ x, y: nextY, w, h: 16 });
+          if (Math.random() < 0.65) {
+            coinsList.push({ x: x + w / 2, y: nextY - 24, r: 9, collected: false });
+          }
+          break;
+        }
+
+        updateHud();
+
+        if (player.y > cameraY + canvas.height + 60) {
+          state.running = false;
+          state.best = Math.max(state.best, Math.floor(state.score));
+          saveProgress();
+          document.getElementById('finalScore').textContent = String(Math.floor(state.score));
+          document.getElementById('reviveBtn').style.display = state.revivedThisRun ? 'none' : 'block';
+          showOverlay('gameOverOverlay');
+          showInterstitialIfDue();
+        }
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(0, -cameraY);
+
+      for (const p of platforms) {
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+      }
+      for (const c of coinsList) {
+        if (c.collected) continue;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+      }
+
+      const skinObj = SKINS.find(s => s.id === state.skin) || SKINS[0];
+      ctx.fillStyle = skinObj.color;
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    applyLayout();
+    resetWorld();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
