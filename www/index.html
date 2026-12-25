@@ -309,7 +309,7 @@
     border-color: #ffffff;
   }
 
-  /* --- Modal Overlays (display:none when inactive so touches never get blocked) --- */
+  /* --- Modal Overlays --- */
   .overlay {
     display: none;
     position: absolute;
@@ -1861,5 +1861,161 @@
   // 10. EVENT LISTENERS (BUTTONS, MULTI-TOUCH & KEYBOARD)
   // =========================================================
   function bindMoveButton(btn, key) {
+    if (!btn) return;
     let activeTouchId = null;
+
     const press = (e) => {
+      e.preventDefault();
+      sfx.init();
+      if (e.changedTouches && e.changedTouches.length) {
+        activeTouchId = e.changedTouches[0].identifier;
+      }
+      input[key] = true;
+      btn.classList.add('pressed');
+    };
+
+    const release = (e) => {
+      if (e && e.changedTouches && activeTouchId !== null) {
+        const matched = [...e.changedTouches].some((t) => t.identifier === activeTouchId);
+        if (!matched) return;
+      }
+      activeTouchId = null;
+      input[key] = false;
+      btn.classList.remove('pressed');
+    };
+
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+    btn.addEventListener('mousedown', press);
+    window.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  }
+
+  bindMoveButton(btnLeft, 'left');
+  bindMoveButton(btnRight, 'right');
+
+  if (btnJump) {
+    const triggerJump = (e) => {
+      e.preventDefault();
+      sfx.init();
+      if (state !== 'PLAYING') return;
+      player.jumpBuffer = 0.14;
+      btnJump.classList.add('pressed');
+    };
+    const releaseJump = () => btnJump.classList.remove('pressed');
+
+    btnJump.addEventListener('touchstart', triggerJump, { passive: false });
+    btnJump.addEventListener('touchend', releaseJump, { passive: false });
+    btnJump.addEventListener('touchcancel', releaseJump, { passive: false });
+    btnJump.addEventListener('mousedown', triggerJump);
+    window.addEventListener('mouseup', releaseJump);
+  }
+
+  function openOverlay(targetOverlay, fromState) {
+    sfx.init();
+    if (state === 'PLAYING') {
+      returnScreen = fromState || 'GAMEOVER';
+      state = 'PAUSED';
+    } else if (state === 'START' || state === 'GAMEOVER') {
+      returnScreen = state;
+    }
+    hideAllOverlays();
+    targetOverlay.classList.add('open');
+  }
+
+  function closeOverlayToReturn() {
+    hideAllOverlays();
+    if (returnScreen === 'GAMEOVER') {
+      gameoverOverlay.classList.add('open');
+    } else if (state === 'PAUSED') {
+      state = 'PLAYING';
+      lastTime = performance.now();
+    } else {
+      startOverlay.classList.add('open');
+    }
+  }
+
+  playBtn?.addEventListener('click', () => startGame());
+  retryBtn?.addEventListener('click', () => startGame());
+  reviveBtn?.addEventListener('click', () => showRewardedRevive());
+
+  startShopBtn?.addEventListener('click', () => {
+    renderShop();
+    openOverlay(shopOverlay, 'START');
+  });
+  hudShopBtn?.addEventListener('click', () => {
+    renderShop();
+    openOverlay(shopOverlay, 'GAMEOVER');
+  });
+  gameoverShopBtn?.addEventListener('click', () => {
+    renderShop();
+    openOverlay(shopOverlay, 'GAMEOVER');
+  });
+  shopCloseBtn?.addEventListener('click', () => closeOverlayToReturn());
+
+  startControlsBtn?.addEventListener('click', () => {
+    applyControlSettings();
+    openOverlay(controlsOverlay, 'START');
+  });
+  hudControlsBtn?.addEventListener('click', () => {
+    applyControlSettings();
+    openOverlay(controlsOverlay, 'GAMEOVER');
+  });
+  gameoverControlsBtn?.addEventListener('click', () => {
+    applyControlSettings();
+    openOverlay(controlsOverlay, 'GAMEOVER');
+  });
+  controlsCloseBtn?.addEventListener('click', () => closeOverlayToReturn());
+
+  layoutCloseBtn?.addEventListener('click', () => {
+    arrowLayout = 'close';
+    saveControls();
+    applyControlSettings();
+  });
+  layoutSeparatedBtn?.addEventListener('click', () => {
+    arrowLayout = 'separated';
+    saveControls();
+    applyControlSettings();
+  });
+
+  gameoverMenuBtn?.addEventListener('click', () => {
+    state = 'START';
+    hideAllOverlays();
+    startOverlay.classList.add('open');
+  });
+
+  muteBtn?.addEventListener('click', () => {
+    sfx.init();
+    const muted = sfx.toggleMute();
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (state === 'PLAYING') {
+        e.preventDefault();
+        player.jumpBuffer = 0.14;
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+  });
+
+  // Initial boot
+  resize();
+  initSnow();
+  resetGame();
+  applyControlSettings();
+  renderShop();
+  initAdMob();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
