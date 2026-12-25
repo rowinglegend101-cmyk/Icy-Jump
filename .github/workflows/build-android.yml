@@ -32,14 +32,24 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "com.google.android.gms.ads.APPLICATION_ID" "$MANIFEST"; then
-            python3 -c 'from pathlib import Path; p = Path("android/app/src/main/AndroidManifest.xml"); meta = "  <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-7560044157695563~7070145966\"/>\n</application>"; p.write_text(p.read_text(encoding="utf-8").replace("</application>", meta, 1), encoding="utf-8")'
+            python3 -c 'from pathlib import Path; p = Path("android/app/src/main/AndroidManifest.xml"); meta = "    <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-7560044157695563~7070145966\"/>\n"; p.write_text(p.read_text().replace("</application>", meta + "</application>"))'
           fi
 
-      - name: Build Debug APK & Release AAB
+      - name: Build Signed Release AAB & Debug APK
         working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/icy-jump-release.jks
           chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
+          ./gradlew assembleDebug bundleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/icy-jump-release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
