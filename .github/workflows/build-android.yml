@@ -20,16 +20,26 @@ jobs:
           distribution: 'temurin'
           java-version: 17
 
-      - name: Install dependencies & add Android
+      - name: Install dependencies & sync Android
         run: |
           npm install
-          npx cap add android
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
           npx cap sync android
 
       - name: Inject AdMob App ID into AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's|</application>|  <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-7560044157695563~7070145966"/>\n</application>|' "$MANIFEST"
+          if ! grep -q "com.google.android.gms.ads.APPLICATION_ID" "$MANIFEST"; then
+            python3 - <<'PY'
+from pathlib import Path
+p = Path("android/app/src/main/AndroidManifest.xml")
+text = p.read_text(encoding="utf-8")
+meta = '  <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-7560044157695563~7070145966"/>\n</application>'
+p.write_text(text.replace("</application>", meta, 1), encoding="utf-8")
+PY
+          fi
 
       - name: Build Debug APK & Release AAB
         working-directory: android
